@@ -171,10 +171,10 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           tag="v${version}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists" >&2
-            exit 1
+            gh release upload "$tag" dist/release/*
+          else
+            gh release create "$tag" dist/release/* --generate-notes --target "${GITHUB_SHA}"
           fi
-          gh release create "$tag" dist/release/* --generate-notes --target "${GITHUB_SHA}"
       - name: Publish npm compatibility installer with trusted publishing
         working-directory: securstack-cli/dist/packages/npm
         run: |
