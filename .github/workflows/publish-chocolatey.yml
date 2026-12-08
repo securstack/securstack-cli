@@ -48,7 +48,7 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=v$version" >> $env:GITHUB_OUTPUT
 
-      - name: Download rendered package metadata
+      - name: Download rendered metadata and verified standalone binary
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.version }}'
@@ -62,9 +62,19 @@ jobs:
           if (!(Test-Path dist/packages/chocolatey/securstack.nuspec)) {
             throw "Rendered Chocolatey nuspec was not found."
           }
-          if (!(Test-Path dist/packages/chocolatey/tools/chocolateyInstall.ps1)) {
-            throw "Rendered Chocolatey install script was not found."
+          gh release download $tag `
+            --pattern "manifest.json" `
+            --pattern "securstack-windows-x64.exe" `
+            --dir dist
+          $manifest = Get-Content dist/manifest.json -Raw | ConvertFrom-Json
+          $expected = $manifest.artifacts.'windows-x64'.sha256.ToLowerInvariant()
+          $actual = (Get-FileHash dist/securstack-windows-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "Standalone binary SHA-256 does not match the release manifest."
           }
+          New-Item -ItemType Directory -Force dist/packages/chocolatey/tools | Out-Null
+          Move-Item dist/securstack-windows-x64.exe dist/packages/chocolatey/tools/securstack.exe
+          Remove-Item dist/packages/chocolatey/tools/chocolateyInstall.ps1 -ErrorAction SilentlyContinue
 
       - name: Pack Chocolatey package
         shell: pwsh

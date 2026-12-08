@@ -24,9 +24,6 @@ renderRequired('packaging/winget/SecurStack.CLI.installer.yaml.template', 'winge
 renderRequired('packaging/winget/SecurStack.CLI.locale.en-US.yaml.template', 'winget/SecurStack.CLI.locale.en-US.yaml', []);
 renderRequired('packaging/winget/SecurStack.CLI.yaml.template', 'winget/SecurStack.CLI.yaml', []);
 renderRequired('packaging/chocolatey/securstack.nuspec.template', 'chocolatey/securstack.nuspec', []);
-renderRequired('packaging/chocolatey/tools/chocolateyInstall.ps1.template', 'chocolatey/tools/chocolateyInstall.ps1', [
-  'WINDOWS_X64_URL', 'WINDOWS_X64_SHA256'
-]);
 renderRequired('packaging/npm/package.json.template', 'npm/package.json', []);
 cpSync(join(root, 'packaging', 'npm', 'install.js'), join(outputRoot, 'npm', 'install.js'));
 mkdirSync(join(outputRoot, 'npm', 'bin'), { recursive: true });
