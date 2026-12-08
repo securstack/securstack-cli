@@ -88,6 +88,48 @@ test('toSarif converts findings into SARIF results', () => {
   assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri, 'src/app.js');
 });
 
+test('policy and SARIF honor server triage without dropping evidence', () => {
+  const scan = { findings: [
+    { id: 'a', severity: 'critical', status: 'false_positive', ruleId: 'rule-a', title: 'A', recommendation: 'A', filePath: 'a.ts', lineStart: 1, fingerprint: 'a'.repeat(20) },
+    { id: 'b', severity: 'high', ignored: true, ruleId: 'rule-b', title: 'B', recommendation: 'B', filePath: 'b.ts', lineStart: 1, fingerprint: 'b'.repeat(20) },
+    { id: 'c', severity: 'low', status: 'open', ruleId: 'rule-c', title: 'C', recommendation: 'C', filePath: 'c.ts', lineStart: 1, fingerprint: 'c'.repeat(20) }
+  ], summary: { riskScore: 10, bySeverity: { critical: 1, high: 1, low: 1 } } };
+  const result = evaluatePolicy(scan, { maxSeverity: { critical: 0, high: 0, low: 1 }, maxRiskScore: 10 });
+  assert.equal(result.allowed, true);
+  assert.equal(result.bySeverity.critical, 0);
+  const sarif = toSarif(scan);
+  assert.equal(sarif.runs[0].results.length, 3);
+  assert.equal(sarif.runs[0].results[0].suppressions[0].kind, 'external');
+});
+
+test('findings commands call the shared triage API', async () => {
+  const oldFetch = globalThis.fetch;
+  const oldKey = process.env.SECURSTACK_API_KEY;
+  const oldUrl = process.env.SECURSTACK_API_URL;
+  const oldLog = console.log;
+  const calls = [];
+  process.env.SECURSTACK_API_KEY = 'ssk_test_key';
+  process.env.SECURSTACK_API_URL = 'https://api.test';
+  console.log = () => {};
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || 'GET', body: init.body && JSON.parse(init.body) });
+    return Response.json({ ok: true });
+  };
+  try {
+    await main(['findings', 'false-positive', '--id', 'finding-1', '--reason', 'fixture']);
+    await main(['findings', 'ignore', 'add', '--project-id', 'local:abc', '--rule-id', 'rule-a', '--reason', 'fixture']);
+    await main(['findings', 'ignore', 'remove', '--id', 'ignore-1']);
+    assert.deepEqual(calls.map((call) => call.method), ['POST', 'POST', 'DELETE']);
+    assert.equal(calls[0].url, 'https://api.test/v1/findings/finding-1/false-positive');
+    assert.equal(calls[1].body.projectId, 'local:abc');
+  } finally {
+    globalThis.fetch = oldFetch;
+    process.env.SECURSTACK_API_KEY = oldKey;
+    process.env.SECURSTACK_API_URL = oldUrl;
+    console.log = oldLog;
+  }
+});
+
 test('encryptLocalScanPayload replaces plaintext file content with AES-GCM envelope fields', () => {
   const { publicKey } = generateKeyPairSync('x25519');
   const encrypted = encryptLocalScanPayload({

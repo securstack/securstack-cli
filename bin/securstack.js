@@ -12,7 +12,7 @@ import { createGzip } from 'node:zlib';
 import { canonicalApiAttestationProofString, runtimeThreatTypes } from '@securstack/core/shielding-attestation';
 
 export const defaultApiUrl = 'https://api.securstack.io/api';
-export const cliVersion = '0.2.1';
+export const cliVersion = '0.3.0';
 const configDir = join(homedir(), '.securstack');
 const configPath = join(configDir, 'config.json');
 const defaultIgnoreDirs = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.turbo', '.cache', '.idea', '.vscode-test']);
@@ -71,6 +71,10 @@ export async function main(argv = process.argv.slice(2)) {
     await scan(args);
     return;
   }
+  if (command === 'findings') {
+    await findings(args);
+    return;
+  }
   if (command === 'shielding') {
     await shielding(args);
     return;
@@ -101,7 +105,13 @@ function printHelp() {
 Usage:
   securstack login --api-key <key> [--api-url <url>]
   securstack logout
-  securstack scan [--path <dir>] [--format json|sarif] [--output <file>] [--engine secrets --engine iac] [--locale en-US|pt-BR] [--upload-mode auto|json|package] [--no-wait]
+  securstack scan [--path <dir>] [--repository-key <key>] [--format json|sarif] [--output <file>] [--engine secrets --engine iac] [--locale en-US|pt-BR] [--upload-mode auto|json|package] [--no-wait]
+  securstack findings list --scan-id <scan-id>
+  securstack findings false-positive --id <finding-id> --reason <reason>
+  securstack findings reopen --id <finding-id> [--reason <reason>]
+  securstack findings ignore add --project-id <project-id> --rule-id <rule-id> [--file <path>] --reason <reason> [--expires-at <ISO-date>]
+  securstack findings ignore list --project-id <project-id>
+  securstack findings ignore remove --id <ignore-id>
   securstack shielding create-app --name <name> --platform android|ios --package-name <package|bundle> [--project-id <id>] [--environment dev|staging|prod ...] [--tenant-id <id>]
   securstack shielding list-apps [--tenant-id <id>]
   securstack shielding get-app --app-id <id> [--tenant-id <id>]
@@ -190,6 +200,7 @@ async function scan(args) {
 
   const scanRequest = {
     repositoryName: basename(workspace),
+    repositoryKey: stringOption(options, 'repository-key'),
     rootPath: workspace,
     locale,
     environment: stringOption(options, 'environment') || 'dev',
@@ -222,6 +233,7 @@ async function uploadLocalRepositoryPackage(config, workspace, scanRequest, opti
   try {
     const upload = await postJson(`${config.apiUrl}/v1/scans/local-repository/package-uploads`, config.apiKey, {
       repositoryName: scanRequest.repositoryName,
+      repositoryKey: scanRequest.repositoryKey,
       rootPath: scanRequest.rootPath,
       locale: scanRequest.locale,
       environment: scanRequest.environment,
@@ -473,6 +485,52 @@ async function policy(args) {
   const result = evaluatePolicy(scan, policyOptions(options));
   console.log(JSON.stringify(result, null, 2));
   if (!result.allowed) process.exitCode = 1;
+}
+
+async function findings(args) {
+  const [action, ...rest] = args;
+  const config = readConfig();
+  if (action === 'ignore') {
+    const [operation, ...ignoreArgs] = rest;
+    const options = parseArgs(ignoreArgs);
+    if (operation === 'add') {
+      const result = await postJson(`${config.apiUrl}/v1/finding-ignores`, config.apiKey, {
+        projectId: requiredStringOption(options, 'project-id'),
+        ruleId: requiredStringOption(options, 'rule-id'),
+        filePath: stringOption(options, 'file'),
+        reason: requiredStringOption(options, 'reason'),
+        expiresAt: stringOption(options, 'expires-at')
+      });
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
+    if (operation === 'list') {
+      const projectId = requiredStringOption(options, 'project-id');
+      const result = await getJson(`${config.apiUrl}/v1/finding-ignores?projectId=${encodeURIComponent(projectId)}`, config.apiKey);
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
+    if (operation === 'remove') {
+      const result = await deleteJson(`${config.apiUrl}/v1/finding-ignores/${encodeURIComponent(requiredStringOption(options, 'id'))}`, config.apiKey);
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
+  }
+  const options = parseArgs(rest);
+  if (action === 'list') {
+    const scanId = requiredStringOption(options, 'scan-id');
+    const result = await getJson(`${config.apiUrl}/v1/scans/local-repository/${encodeURIComponent(scanId)}/result`, config.apiKey);
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+  if (action === 'false-positive' || action === 'reopen') {
+    const id = requiredStringOption(options, 'id');
+    const reason = action === 'false-positive' ? requiredStringOption(options, 'reason') : stringOption(options, 'reason');
+    const result = await postJson(`${config.apiUrl}/v1/findings/${encodeURIComponent(id)}/${action}`, config.apiKey, { reason });
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+  throw new Error('Unknown findings action. Use list, false-positive, reopen or ignore add|list|remove.');
 }
 
 async function shielding(args) {
@@ -1058,8 +1116,11 @@ export function gitHookStatus(repo) {
 }
 
 export function evaluatePolicy(scan, policy) {
-  const bySeverity = severityCounts(scan);
-  const riskScore = readRiskScore(scan, bySeverity);
+  const effectiveFindings = Array.isArray(scan?.findings)
+    ? scan.findings.filter((finding) => !finding.ignored && !['false_positive', 'accepted_risk', 'fixed'].includes(finding.status))
+    : null;
+  const bySeverity = effectiveFindings ? severityCounts({ findings: effectiveFindings }) : severityCounts(scan);
+  const riskScore = effectiveFindings ? calculateRiskScore(bySeverity) : readRiskScore(scan, bySeverity);
   const violations = [];
   for (const severity of ['critical', 'high', 'medium', 'low', 'info']) {
     const limit = policy.maxSeverity[severity];
@@ -1181,6 +1242,7 @@ export function encryptLocalScanPayload(scanRequest, session) {
     contentAlgorithm: session.contentAlgorithm,
     clientPublicKeyBase64,
     repositoryName: scanRequest.repositoryName,
+    repositoryKey: scanRequest.repositoryKey,
     rootPath: scanRequest.rootPath,
     locale: scanRequest.locale,
     environment: scanRequest.environment,
@@ -1394,6 +1456,14 @@ async function patchJson(url, apiKey, body, extraHeaders = {}) {
   return data;
 }
 
+async function deleteJson(url, apiKey) {
+  const response = await fetch(url, { method: 'DELETE', headers: { authorization: `Bearer ${apiKey}`, 'user-agent': `securstack-cli/${cliVersion}` } });
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!response.ok) throw new Error(data.message || data.error || `SecurStack API request failed with HTTP ${response.status}`);
+  return data;
+}
+
 async function putBinary(url, body, extraHeaders = {}) {
   const response = await fetch(url, {
     method: 'PUT',
@@ -1485,7 +1555,10 @@ export function toSarif(scan) {
             region: { startLine: finding.lineStart, endLine: finding.lineEnd || finding.lineStart }
           }
         }],
-        fingerprints: { securstack: finding.fingerprint }
+        fingerprints: { securstack: finding.fingerprint },
+        ...(finding.ignored || ['false_positive', 'accepted_risk'].includes(finding.status)
+          ? { suppressions: [{ kind: 'external', justification: finding.status === 'false_positive' ? 'False positive' : finding.ignored ? 'Ignored by project rule' : 'Accepted risk' }] }
+          : {})
       }))
     }]
   };

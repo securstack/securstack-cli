@@ -32,6 +32,21 @@ securstack doctor
 securstack logout
 ```
 
+Use `--repository-key <stable-name>` to share finding triage across checkouts in different paths. Without it, the API identifies a local repository by its root path. The scan result includes `projectId`, which scopes recurring ignore rules.
+
+## Finding triage
+
+```bash
+securstack findings list --scan-id <scan-id>
+securstack findings false-positive --id <finding-id> --reason "Test fixture"
+securstack findings reopen --id <finding-id> --reason "Needs review"
+securstack findings ignore add --project-id <project-id> --rule-id <rule-id> --file src/example.ts --reason "Accepted fixture" --expires-at 2027-01-01T00:00:00Z
+securstack findings ignore list --project-id <project-id>
+securstack findings ignore remove --id <ignore-id>
+```
+
+Omit `--file` to ignore that rule throughout the project. Listing a scan requires `scans:create`, listing ignore rules requires `findings:read`, and changes require `findings:triage`. Project-wide ignore rules require an API key without engine, repository or environment restrictions. The API retains ignored findings and the CLI policy check excludes ignored, false-positive, accepted-risk and fixed findings from its gate. SARIF retains them with suppression metadata. `.securstackignore` still excludes files before upload.
+
 Environment variables are also supported:
 
 ```bash
