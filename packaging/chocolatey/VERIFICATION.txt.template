@@ -1,0 +1,17 @@
+SecurStack CLI v__VERSION__ - Binary Verification
+
+The bundled tools/securstack.exe is the unmodified official Windows x64
+standalone executable published by SecurStack at:
+__WINDOWS_X64_URL__
+
+SHA-256 of tools/securstack.exe:
+__WINDOWS_X64_SHA256__
+
+To verify the package, download the executable from the official URL above and
+compare its SHA-256 with the bundled tools/securstack.exe. In PowerShell:
+
+Get-FileHash .\tools\securstack.exe -Algorithm SHA256
+Get-FileHash .\securstack-windows-x64.exe -Algorithm SHA256
+
+The expected checksum is also recorded in the official release manifest:
+https://github.com/securstack/securstack-cli/releases/download/v__VERSION__/manifest.json

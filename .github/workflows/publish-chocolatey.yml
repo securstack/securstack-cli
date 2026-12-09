@@ -75,6 +75,15 @@ jobs:
           New-Item -ItemType Directory -Force dist/packages/chocolatey/tools | Out-Null
           Move-Item dist/securstack-windows-x64.exe dist/packages/chocolatey/tools/securstack.exe
           Remove-Item dist/packages/chocolatey/tools/chocolateyInstall.ps1 -ErrorAction SilentlyContinue
+          Copy-Item packaging/chocolatey/LICENSE.txt dist/packages/chocolatey/tools/LICENSE.txt
+          $verification = Get-Content packaging/chocolatey/VERIFICATION.txt.template -Raw
+          $verification = $verification.Replace('__VERSION__', $version)
+          $verification = $verification.Replace('__WINDOWS_X64_URL__', $manifest.artifacts.'windows-x64'.url)
+          $verification = $verification.Replace('__WINDOWS_X64_SHA256__', $expected)
+          Set-Content dist/packages/chocolatey/tools/VERIFICATION.txt -Value $verification -NoNewline
+          $nuspec = Get-Content dist/packages/chocolatey/securstack.nuspec -Raw
+          $nuspec = $nuspec.Replace('https://securstack.io/logo/favicon.ico', 'https://securstack.io/logo/securstack-favicon.svg')
+          Set-Content dist/packages/chocolatey/securstack.nuspec -Value $nuspec -NoNewline
 
       - name: Pack Chocolatey package
         shell: pwsh

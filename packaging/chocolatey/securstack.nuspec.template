@@ -10,7 +10,7 @@
     <projectSourceUrl>https://github.com/securstack/securstack-cli</projectSourceUrl>
     <docsUrl>https://securstack.io/docs/en</docsUrl>
     <bugTrackerUrl>https://github.com/securstack/securstack-cli/issues</bugTrackerUrl>
-    <iconUrl>https://securstack.io/logo/favicon.ico</iconUrl>
+    <iconUrl>https://securstack.io/logo/securstack-favicon.svg</iconUrl>
     <licenseUrl>https://securstack.io/legal/terms</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <summary>CLI for SecurStack repository security scans and Shielding workflows.</summary>

@@ -1,0 +1,79 @@
+SecurStack CLI - Terms of Service
+Copyright (c) 2026 SecurStack. All rights reserved.
+
+These terms are the English Terms of Service published at
+https://securstack.io/legal/terms (updated July 14, 2026).
+They govern use of the SecurStack CLI and related SecurStack services.
+
+1. Acceptance of terms
+These Terms of Service govern access to and use of the SecurStack website, platform, APIs, integrations, plugins, documentation, support and related services. By creating an account, accessing, purchasing or using the services, you state that you have read, understood and agree to these terms on your own behalf or on behalf of the organization you represent.
+
+2. Eligibility and authority
+You must have legal capacity to accept these terms. If you use SecurStack on behalf of a company, public body or other organization, you state that you have authority to bind that organization. The organization is responsible for the accounts, users, integrations, data and activities performed in its tenant.
+
+3. SecurStack services
+SecurStack provides application security and AppSec features, including SAST, SCA, DAST, secrets scanning, AI Security, AI Drive, AI Risk Summary, remediation guidance, quality gates, findings, reports, audit, APIs, plugins, integrations and automations. Specific features may vary by plan, availability, region, configuration and applicable agreement.
+
+4. Account, users and security
+You are responsible for protecting credentials, passwords, MFA, API keys, tokens, invitations and devices. Activities performed with valid credentials may be treated as authorized by the relevant account. You must promptly inform us if you suspect unauthorized use, compromised credentials or an incident related to use of SecurStack.
+
+5. Authorization over repositories and environments
+You state that you have sufficient rights and authorizations to connect repositories, projects, pipelines, artifacts, applications, domains, clouds, containers, dependencies and other environments analyzed by SecurStack. You must not use the services to analyze, test or access third-party systems without valid authorization.
+
+6. Customer content
+You retain ownership of code, files, metadata, configurations, evidence, comments, reports and other content submitted or connected to the services. You grant SecurStack a limited license to process that content as needed to operate, protect, support, audit, improve and provide the contracted services.
+
+7. Findings, evidence and security decisions
+SecurStack results are tools to support risk identification, prioritization and tracking. Findings, scores, severities, summaries, evidence and recommendations may contain false positives, false negatives, technical limitations or context-dependent interpretations. Remediation, risk acceptance, prioritization, deployment and third-party communications remain the responsibility of the user or organization.
+
+8. Artificial intelligence features
+AI Security features may generate explanations, summaries, remediation suggestions, commands, priorities and guidance based on technical context. AI outputs must be reviewed by qualified professionals before production use, code changes, risk acceptance or compliance decisions. SecurStack does not guarantee that AI responses are complete, error-free, suitable for every environment or sufficient to satisfy specific legal obligations.
+
+9. Acceptable use
+You must not use SecurStack for illegal activities, unauthorized exploitation, infringement of third-party rights, improper reverse engineering, malware distribution, infrastructure abuse, attempts to bypass limits, service interference, unauthorized data collection, testing targets without permission, spam, harassment, violation of security controls or any use that may harm SecurStack, other customers or third parties.
+
+10. Plans, credits and limits
+Features, limits, scan credits, users, projects, API keys, retention, automations, support and functionality vary by plan. Limits may be technical, commercial or fair-use based. SecurStack may block, reduce, suspend or require an upgrade when usage exceeds limits, indicates abuse, compromises stability or differs from the contracted plan.
+
+11. Free plan, trials and betas
+Free plans, trials, previews, betas and experimental features may be changed, limited, suspended or ended at any time. These resources may have lower support, lower retention, specific limits and lower availability. Use of free resources does not guarantee indefinite maintenance of the same commercial or technical conditions.
+
+12. Billing, taxes and payments
+Paid plans may depend on payment confirmation and third-party billing providers. Amounts, currencies, taxes, billing periods, renewals, upgrades, downgrades, cancellations and refunds follow the conditions shown at checkout, in the agreement, order form or applicable commercial policy. The customer is responsible for accurate tax and billing information.
+
+13. Integrations and third-party services
+SecurStack may integrate with repositories, clouds, CI/CD providers, payment methods, support tools, IDEs, agents, AI models and other third parties. Use of these integrations may depend on the terms and permissions of those providers. SecurStack does not control third-party services and is not responsible for their unavailability, changes, incidents or limits.
+
+14. Confidentiality
+Non-public information made available between the parties, including technical data, configurations, reports, evidence, roadmaps, credentials and commercial information, must be treated with reasonable care and used only for purposes related to the services, unless authorized, legally required or made public without violation of these terms.
+
+15. Intellectual property
+SecurStack and its licensors retain all rights in the software, platform, brand, interface, documentation, models, workflows, know-how, APIs, design, templates and related materials. These terms do not transfer SecurStack intellectual property. Feedback, suggestions or ideas may be used to improve the services without compensation obligation.
+
+16. Privacy and data protection
+Processing of personal data is described in the Privacy Policy. Where applicable, additional data processing terms, DPA, subprocessors, security requirements or specific clauses may be defined in a separate agreement or order form.
+
+17. Availability, support and changes
+SecurStack seeks to operate the services securely and reliably but does not guarantee uninterrupted availability. We may update, change, suspend, limit or discontinue features to maintain security, performance, compliance, commercial viability or product evolution. Support levels, SLA and dedicated channels depend on the applicable plan or agreement.
+
+18. Suspension and termination
+We may suspend or terminate access in case of violation of these terms, security risk, non-payment, abusive use, legal requirement, customer request, contract termination or risk to the platform. After termination, data may be retained, exported, deleted or anonymized according to the agreement, retention policy and legal obligations.
+
+19. Disclaimers
+To the extent permitted by law, the services are provided as available. SecurStack does not guarantee that all risks will be detected, that all code will become secure, that recommendations will be sufficient, that integrations will always be available or that use of the services will satisfy specific audit, certification or compliance requirements without independent validation.
+
+20. Limitation of liability
+To the extent permitted by law and unless a specific agreement provides otherwise, SecurStack will not be liable for lost profits, lost revenue, data loss, indirect, incidental, special, punitive or consequential damages related to use or inability to use the services. Any total liability will be limited to the amounts paid by the customer for the services in the applicable period, according to the agreement or applicable law.
+
+21. Indemnity
+You agree to defend and indemnify SecurStack against claims, losses, damages, costs and expenses arising from unauthorized use of the services, violation of these terms, violation of third-party rights, improperly submitted content or analysis of systems without valid authorization.
+
+22. Changes to these terms
+We may update these terms to reflect product changes, legal requirements, operational practices or commercial conditions. Material changes may be communicated through the website, platform, email or other appropriate means. Continued use of the services after the effective date of changes indicates agreement to the updated terms.
+
+23. Applicable law, conflicts and specific agreements
+Commercial conditions, venue, applicable law, DPA, SLA, support, security, liability and special requirements may be complemented or replaced by a specific agreement, order form or enterprise agreement signed by the parties. In case of conflict, the specific instrument prevails over these general terms to the extent of the conflict.
+
+24. Contact
+Questions about these terms may be sent through the official contact or support channels available at securstack.io.
+
