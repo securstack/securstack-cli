@@ -94,6 +94,52 @@ jobs:
             throw "Chocolatey package was not created."
           }
 
+      - name: Verify Chocolatey package contents
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $manifest = Get-Content dist/manifest.json -Raw | ConvertFrom-Json
+          $artifact = $manifest.artifacts.'windows-x64'
+          $expected = $artifact.sha256.ToLowerInvariant()
+          $package = (Resolve-Path "dist/chocolatey/securstack.$version.nupkg").Path
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($package)
+          try {
+            foreach ($path in @('tools/securstack.exe', 'tools/LICENSE.txt', 'tools/VERIFICATION.txt')) {
+              $entry = $archive.GetEntry($path)
+              if ($null -eq $entry -or $entry.Length -eq 0) {
+                throw "Chocolatey package is missing non-empty $path."
+              }
+            }
+            if ($null -ne $archive.GetEntry('tools/chocolateyInstall.ps1')) {
+              throw 'Chocolatey package must not download the binary during installation.'
+            }
+            $binary = $archive.GetEntry('tools/securstack.exe').Open()
+            try {
+              $sha = [System.Security.Cryptography.SHA256]::Create()
+              try {
+                $actual = [Convert]::ToHexString($sha.ComputeHash($binary)).ToLowerInvariant()
+              } finally {
+                $sha.Dispose()
+              }
+            } finally {
+              $binary.Dispose()
+            }
+            if ($actual -ne $expected) {
+              throw 'Bundled Chocolatey binary SHA-256 does not match the release manifest.'
+            }
+            $reader = [System.IO.StreamReader]::new($archive.GetEntry('tools/VERIFICATION.txt').Open())
+            try {
+              $verification = $reader.ReadToEnd()
+            } finally {
+              $reader.Dispose()
+            }
+            if (!$verification.Contains($expected) -or !$verification.Contains($artifact.url)) {
+              throw 'Chocolatey VERIFICATION.txt does not identify the official binary and SHA-256.'
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: securstack-chocolatey-${{ steps.version.outputs.version }}
