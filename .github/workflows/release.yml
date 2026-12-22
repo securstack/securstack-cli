@@ -16,7 +16,8 @@ jobs:
         include:
           - runner: macos-15-intel
             artifact: darwin-x64
-          - runner: macos-15
+            node: 26.15.1
+          - runner: macos-latest
             artifact: darwin-arm64
           - runner: ubuntu-latest
             artifact: linux-x64
@@ -46,7 +47,7 @@ jobs:
           rm -f "$askpass"
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node || '24' }}
           cache: npm
           cache-dependency-path: |
             securstack-core/package-lock.json

@@ -46,37 +46,44 @@ for (const input of Object.keys(bundleResult.metafile.inputs)) {
   }
 }
 
+// Use Node's native Mach-O writer on Intel macOS to preserve thread-local sections.
+const nativeSea = platform === 'darwin' && architecture === 'x64' &&
+  Number(process.versions.node.split('.')[0]) >= 26;
 writeFileSync(seaConfig, JSON.stringify({
   main: bundle,
-  output: blob,
+  output: nativeSea ? output : blob,
   disableExperimentalSEAWarning: true,
   useSnapshot: false,
   useCodeCache: false
 }, null, 2));
 
-execFileSync(process.execPath, ['--experimental-sea-config', seaConfig], { stdio: 'inherit' });
 rmSync(output, { force: true });
-copyFileSync(process.execPath, output);
-if (platform !== 'windows') chmodSync(output, 0o755);
+if (nativeSea) {
+  execFileSync(process.execPath, ['--build-sea', seaConfig], { stdio: 'inherit' });
+} else {
+  execFileSync(process.execPath, ['--experimental-sea-config', seaConfig], { stdio: 'inherit' });
+  copyFileSync(process.execPath, output);
+  if (platform !== 'windows') chmodSync(output, 0o755);
 
-if (platform === 'darwin') {
-  spawnSync('codesign', ['--remove-signature', output], { stdio: 'ignore' });
+  if (platform === 'darwin') {
+    spawnSync('codesign', ['--remove-signature', output], { stdio: 'ignore' });
+  }
+
+  const postjectCli = join(root, 'node_modules', 'postject', 'dist', 'cli.js');
+  const postjectArgs = [
+    postjectCli,
+    output,
+    'NODE_SEA_BLOB',
+    blob,
+    '--sentinel-fuse',
+    'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'
+  ];
+  if (platform === 'darwin') postjectArgs.push('--macho-segment-name', 'NODE_SEA');
+  execFileSync(process.execPath, postjectArgs, { stdio: 'inherit' });
 }
 
-const postjectCli = join(root, 'node_modules', 'postject', 'dist', 'cli.js');
-const postjectArgs = [
-  postjectCli,
-  output,
-  'NODE_SEA_BLOB',
-  blob,
-  '--sentinel-fuse',
-  'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'
-];
-if (platform === 'darwin') postjectArgs.push('--macho-segment-name', 'NODE_SEA');
-execFileSync(process.execPath, postjectArgs, { stdio: 'inherit' });
-
 if (platform === 'darwin') {
-  execFileSync('codesign', ['--sign', '-', output], { stdio: 'inherit' });
+  execFileSync('codesign', ['--force', '--sign', '-', output], { stdio: 'inherit' });
 }
 if (platform !== 'windows') chmodSync(output, 0o755);
 
