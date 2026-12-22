@@ -12,7 +12,7 @@ import { createGzip } from 'node:zlib';
 import { canonicalApiAttestationProofString, runtimeThreatTypes } from '@securstack/core/shielding-attestation';
 
 export const defaultApiUrl = 'https://api.securstack.io/api';
-export const cliVersion = '0.4.1';
+export const cliVersion = '0.4.2';
 const configDir = join(homedir(), '.securstack');
 const configPath = join(configDir, 'config.json');
 const defaultIgnoreDirs = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.turbo', '.cache', '.idea', '.vscode-test']);

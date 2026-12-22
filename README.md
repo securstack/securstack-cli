@@ -15,7 +15,7 @@ The CLI receives API responses synchronously, but analysis engines run inside th
 
 ## Default scan profile
 
-Version 0.4.1 runs Secrets, Repository Health, IaC, SCA and Container. Explicit
+Version 0.4.2 runs Secrets, Repository Health, IaC, SCA and Container. Explicit
 `--engine` flags replace the defaults. For example, `securstack scan --engine secrets`
 runs Secrets only. Scans with SCA include eligible `package-lock.json`,
 `pnpm-lock.yaml` and `yarn.lock` files in encrypted uploads. Review private registry
