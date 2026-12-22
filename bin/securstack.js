@@ -12,11 +12,12 @@ import { createGzip } from 'node:zlib';
 import { canonicalApiAttestationProofString, runtimeThreatTypes } from '@securstack/core/shielding-attestation';
 
 export const defaultApiUrl = 'https://api.securstack.io/api';
-export const cliVersion = '0.3.0';
+export const cliVersion = '0.4.0';
 const configDir = join(homedir(), '.securstack');
 const configPath = join(configDir, 'config.json');
 const defaultIgnoreDirs = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.turbo', '.cache', '.idea', '.vscode-test']);
-const defaultIgnoreFiles = new Set(['.DS_Store', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock']);
+export const defaultEngines = ['secrets', 'repo_health', 'iac', 'sca', 'container'];
+const scaLockfiles = new Set(['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock']);
 const maxFileBytes = 512 * 1024;
 const maxTotalBytes = 12 * 1024 * 1024;
 const maxPackageBytes = 500 * 1024 * 1024;
@@ -182,7 +183,8 @@ async function scan(args) {
   const workspace = resolve(stringOption(options, 'path') || process.cwd());
   const format = stringOption(options, 'format') || 'json';
   const outputPath = stringOption(options, 'output');
-  const engines = arrayOption(options, 'engine');
+  const selected = arrayOption(options, 'engine');
+  const engines = selected.length ? selected : defaultEngines;
   const locale = normalizeLocale(stringOption(options, 'locale') || process.env.SECURSTACK_LOCALE || 'en-US');
   const wait = !booleanOption(options, 'no-wait');
   const timeoutMs = numberOption(options, 'timeout-ms') ?? 300_000;
@@ -190,11 +192,16 @@ async function scan(args) {
   const uploadMode = stringOption(options, 'upload-mode') || 'auto';
   if (!['auto', 'json', 'package'].includes(uploadMode)) throw new Error(`Unsupported upload mode: ${uploadMode}`);
   const files = collectFiles(workspace, {
+    engines,
+    uploadMode,
     maxFileBytes: numberOption(options, 'max-file-bytes') ?? maxFileBytes,
     maxTotalBytes: numberOption(options, 'max-total-bytes') ?? maxTotalBytes,
     maxFiles: numberOption(options, 'max-files') ?? maxFiles
   });
 
+  if (files.truncated && uploadMode === 'json' && engines.includes('sca')) {
+    throw new Error('SCA upload exceeds JSON limits. Use --upload-mode auto or package to include all eligible files.');
+  }
   const usePackageUpload = uploadMode === 'package' || (uploadMode === 'auto' && files.truncated === true);
   if (!usePackageUpload && files.length === 0) throw new Error('No files eligible for scan.');
 
@@ -204,7 +211,7 @@ async function scan(args) {
     rootPath: workspace,
     locale,
     environment: stringOption(options, 'environment') || 'dev',
-    engines: engines.length ? engines : ['secrets', 'repo_health', 'iac'],
+    engines,
     files
   };
   const queued = usePackageUpload
@@ -239,7 +246,7 @@ async function uploadLocalRepositoryPackage(config, workspace, scanRequest, opti
       environment: scanRequest.environment,
       engines: scanRequest.engines
     });
-    const archivePath = await createPackageArchive(workspace, tempDir, options.maxPackageBytes);
+    const archivePath = await createPackageArchive(workspace, tempDir, options.maxPackageBytes, { engines: scanRequest.engines });
     const encryptedPath = join(tempDir, 'repository.tar.gz.enc');
     const encrypted = await encryptPackageArchive(archivePath, encryptedPath, upload);
     const partCount = await uploadPackageParts(config, upload.uploadId, encryptedPath, upload.maxPartBytes);
@@ -259,24 +266,24 @@ async function uploadLocalRepositoryPackage(config, workspace, scanRequest, opti
 
 export async function createPackageArchive(workspace, tempDir, maxBytes, options = {}) {
   const archivePath = join(tempDir, 'repository.tar.gz');
+  const paths = collectPackageFilePaths(workspace, options.engines);
+  if (!paths.length) throw new Error('No files eligible for scan.');
   if (options.forcePortable) {
-    await createPortablePackageArchive(workspace, archivePath);
+    await createPortablePackageArchive(workspace, archivePath, paths);
     assertPackageSize(archivePath, maxBytes);
     return archivePath;
   }
 
-  const excludeArgs = [
-    ...[...defaultIgnoreDirs].map((name) => `--exclude=${name}`),
-    ...[...defaultIgnoreFiles].map((name) => `--exclude=${name}`),
-    ...loadIgnoreRules(workspace).filter((rule) => !rule.includes('!')).map((rule) => `--exclude=${rule}`)
-  ];
-  const result = spawnSync('tar', ['-czf', archivePath, ...excludeArgs, '-C', workspace, '.'], {
+  // Use the same allowlist on every platform, including anchored project ignores.
+  const names = paths.map(path => './' + normalizePath(relative(workspace, path)));
+  const result = spawnSync('tar', ['-czf', archivePath, '-C', workspace, '--null', '-T', '-'], {
+    input: names.join('\0') + '\0',
     encoding: 'utf8',
     maxBuffer: 20 * 1024 * 1024
   });
   if (result.status !== 0) {
     if (result.error?.code === 'ENOENT') {
-      await createPortablePackageArchive(workspace, archivePath);
+      await createPortablePackageArchive(workspace, archivePath, paths);
       assertPackageSize(archivePath, maxBytes);
       return archivePath;
     }
@@ -293,13 +300,13 @@ function assertPackageSize(archivePath, maxBytes) {
   }
 }
 
-async function createPortablePackageArchive(workspace, archivePath) {
+async function createPortablePackageArchive(workspace, archivePath, paths) {
   const gzip = createGzip();
   const output = createWriteStream(archivePath, { mode: 0o600 });
   gzip.pipe(output);
 
   try {
-    for (const filePath of collectPackageFilePaths(workspace)) {
+    for (const filePath of paths) {
       const stat = statSync(filePath);
       const relPath = normalizePath(relative(workspace, filePath));
       await writeTarHeader(gzip, relPath, stat.size, stat.mode, stat.mtime);
@@ -316,7 +323,7 @@ async function createPortablePackageArchive(workspace, archivePath) {
   }
 }
 
-function collectPackageFilePaths(root) {
+function collectPackageFilePaths(root, engines) {
   const ignoreRules = loadIgnoreRules(root);
   const files = [];
 
@@ -324,7 +331,7 @@ function collectPackageFilePaths(root) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const fullPath = join(dir, entry.name);
       const relPath = normalizePath(relative(root, fullPath));
-      if (shouldIgnore(relPath, entry, ignoreRules)) continue;
+      if (shouldIgnore(relPath, entry, ignoreRules, engines)) continue;
 
       if (entry.isDirectory()) {
         walk(fullPath);
@@ -1349,7 +1356,7 @@ export function collectFiles(root, limits = {}) {
       if (files.truncated) return;
       const fullPath = join(dir, entry.name);
       const relPath = normalizePath(relative(root, fullPath));
-      if (shouldIgnore(relPath, entry, ignoreRules)) continue;
+      if (shouldIgnore(relPath, entry, ignoreRules, limits.engines)) continue;
 
       if (entry.isDirectory()) {
         walk(fullPath);
@@ -1358,7 +1365,15 @@ export function collectFiles(root, limits = {}) {
       if (!entry.isFile()) continue;
 
       const stat = statSync(fullPath);
-      if (stat.size > effectiveLimits.maxFileBytes || stat.size === 0) continue;
+      if (stat.size === 0) continue;
+      if (stat.size > effectiveLimits.maxFileBytes) {
+        if (!scaLockfiles.has(entry.name)) continue;
+        if (limits.uploadMode === 'json') {
+          throw new Error('SCA lockfile exceeds the JSON file limit. Use --upload-mode auto or package.');
+        }
+        files.truncated = true;
+        return;
+      }
       if (totalBytes + stat.size > effectiveLimits.maxTotalBytes || files.length >= effectiveLimits.maxFiles) {
         files.truncated = true;
         return;
@@ -1395,10 +1410,10 @@ export function loadIgnoreRules(root) {
   return rules;
 }
 
-export function shouldIgnore(relPath, entry, rules) {
+export function shouldIgnore(relPath, entry, rules, engines = defaultEngines) {
   const name = entry.name;
   if (entry.isDirectory() && defaultIgnoreDirs.has(name)) return true;
-  if (entry.isFile() && defaultIgnoreFiles.has(name)) return true;
+  if (entry.isFile() && (name === '.DS_Store' || (scaLockfiles.has(name) && !engines.includes('sca')))) return true;
   return rules.some((rule) => matchesIgnoreRule(relPath, name, rule));
 }
 

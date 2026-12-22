@@ -13,6 +13,15 @@ Local SecurStack CLI for running repository security scans through the SecurStac
 
 The CLI receives API responses synchronously, but analysis engines run inside the SecurStack SaaS on internal workers.
 
+## Default scan profile
+
+Version 0.4.0 runs Secrets, Repository Health, IaC, SCA and Container. Explicit
+`--engine` flags replace the defaults. For example, `securstack scan --engine secrets`
+runs Secrets only. Scans with SCA include eligible `package-lock.json`,
+`pnpm-lock.yaml` and `yarn.lock` files in encrypted uploads. Review private registry
+URLs and exclude sensitive paths in `.securstackignore` before scanning.
+Project ignores still apply. Auto mode switches to a package for large lockfiles.
+
 ## Supported Platforms
 
 The CLI supports macOS, Linux and Windows with Node.js 20 or newer.

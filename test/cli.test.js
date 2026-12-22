@@ -1773,3 +1773,37 @@ function tarIncludes(buffer, expectedName) {
   }
   return false;
 }
+
+test('default profile enables SCA and Container, explicit engines control lockfiles', async () => {
+  const { defaultEngines } = await import('../bin/securstack.js');
+  assert.deepEqual(defaultEngines, ['secrets', 'repo_health', 'iac', 'sca', 'container']);
+  const root = mkdtempSync(join(tmpdir(), 'ss-lock-'));
+  const out = mkdtempSync(join(tmpdir(), 'ss-upload-'));
+  try {
+    const locks = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'];
+    mkdirSync(join(root, 'nested'));
+    for (const name of locks) writeFileSync(join(root, name), 'allowed-' + name);
+    writeFileSync(join(root, 'nested', 'yarn.lock'), 'hidden-project');
+    writeFileSync(join(root, 'nested', 'package-lock.json'), 'hidden-git');
+    writeFileSync(join(root, '.securstackignore'), '/nested/yarn.lock\n');
+    writeFileSync(join(root, '.gitignore'), 'nested/package-lock.json\n');
+    for (const engines of [undefined, ['sca'], ['container']]) {
+      const files = collectFiles(root, { engines }).map(f => f.path);
+      const enabled = !engines || engines.includes('sca');
+      for (const lock of locks) assert.equal(files.includes(lock), enabled);
+      assert.ok(!files.some(path => path.startsWith('nested/')));
+      for (const forcePortable of [false, true]) {
+        const archive = await createPackageArchive(root, out, 1000000, { engines, forcePortable });
+        const bytes = gunzipSync(readFileSync(archive));
+        for (const lock of locks) assert.equal(bytes.includes('allowed-' + lock), enabled);
+        assert.equal(bytes.includes('hidden-'), false);
+      }
+    }
+    assert.equal(collectFiles(root, { maxFileBytes: 5 }).truncated, true);
+    assert.throws(() => collectFiles(root, { maxFileBytes: 5, uploadMode: 'json' }), /SCA lockfile/);
+    assert.ok(!collectFiles(root, { maxFileBytes: 5, engines: ['iac'] }).truncated);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
+  }
+});
