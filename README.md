@@ -1,6 +1,6 @@
 # securstack-cli
 
-Local SecurStack CLI for running repository security scans through the SecurStack API and operating Shielding workflows from CI/CD.
+Local SecurStack CLI for running repository security scans through the SecurStack API and managing Vault secrets and Shielding workflows from CI/CD.
 
 ## Responsibilities
 
@@ -15,7 +15,7 @@ The CLI receives API responses synchronously, but analysis engines run inside th
 
 ## Default scan profile
 
-Version 0.4.2 runs Secrets, Repository Health, IaC, SCA and Container. Explicit
+Version 0.5.0 runs Secrets, Repository Health, IaC, SCA and Container. Explicit
 `--engine` flags replace the defaults. For example, `securstack scan --engine secrets`
 runs Secrets only. Scans with SCA include eligible `package-lock.json`,
 `pnpm-lock.yaml` and `yarn.lock` files in encrypted uploads. Review private registry
@@ -42,6 +42,85 @@ securstack logout
 ```
 
 Use `--repository-key <stable-name>` to share finding triage across checkouts in different paths. Without it, the API identifies a local repository by its root path. The scan result includes `projectId`, which scopes recurring ignore rules.
+
+## Vault
+
+Use the existing CLI login or set `SECURSTACK_API_KEY`. The API key determines
+the tenant unless you supply `--tenant-id` or `SECURSTACK_TENANT_ID`. Use HTTPS
+for remote APIs. Local development also supports HTTP on loopback.
+
+```bash
+securstack vault collections
+export SECURSTACK_VAULT_COLLECTION='<collection-id>'
+securstack vault list
+securstack vault set DB_PASSWORD
+securstack vault get DB_PASSWORD --reason 'Local verification'
+securstack vault history DB_PASSWORD
+securstack vault restore DB_PASSWORD --version 2
+securstack vault run --key DB_PASSWORD -- npm start
+securstack vault run -- npm start
+securstack vault delete DB_PASSWORD
+```
+
+Use `--collection ID` to override the environment. Without either setting, the
+CLI selects the only visible collection and fails if there are zero or multiple
+choices. Listing or auto-selecting collections requires `vault:collections:read`.
+
+- `set` creates or updates a key using a hidden single-line prompt. In CI, pipe
+  the value to stdin. All whitespace including trailing newlines is preserved.
+  Empty input is rejected. Never put a secret in command arguments.
+- `get` writes the exact secret to stdout, optionally with `--version N`.
+  `--format json` includes the plaintext value in JSON. Avoid CI logs.
+  Other management commands return JSON metadata only.
+- `delete` soft-deletes the key. `history` and `restore` work by key even
+  after deletion. Restoring creates a new current version. Manage external
+  secret versions through their provider.
+- `run` injects all visible keys by default. Prefer repeating `--key NAME` to
+  limit access. Keys must be valid environment identifiers. Duplicate keys and
+  reserved names such as PATH and NODE_OPTIONS are rejected. Selected secrets
+  override inherited values for the child and its descendants. The CLI removes
+  SECURSTACK_API_KEY, SECURSTACK_TOKEN and SECURSTACK_VAULT_USER_TOKEN
+  from the child environment. It
+  starts the executable directly, inherits standard streams and propagates
+  the exit status. No .env file is written. Only use trusted collections and
+  programs. Children can print, persist or pass on secrets.
+- `list`, `get`, `history` and `run` require `vault:secrets:read`. Each reveal
+  is audited and subject to collection policies, grants and rate limits.
+  `get` and `run` accept `--reason TEXT` and require API key reveals to be
+  enabled. If any reveal fails, the program does not start. `set` and
+  `restore` require `vault:secrets:write`. Deletion requires `vault:secrets:delete`.
+
+### Vault collections and access
+
+A collection is a vault. Creation uses the server's default encryption and
+policies and accepts an API key with `vault:collections:write`. Editing and
+managing grants require an authorized user access JWT supplied via
+`SECURSTACK_VAULT_USER_TOKEN`. Provide it through a trusted environment or a
+hidden prompt in your shell. The CLI does not save this token. When set, it
+also takes precedence for `create` and `collections`. Secret operations keep
+using the regular CLI credentials. The API enforces tenant and role checks.
+
+```bash
+securstack vault create --name Payments --path apps
+export SECURSTACK_VAULT_COLLECTION='<id-from-create>'
+securstack vault edit --name Billing --description 'Billing service'
+securstack vault grants
+securstack vault grant --subject-type user --subject-id '<user-id>' --permission read
+securstack vault grant --subject-type api_key --subject-id '<key-id>' --permission read --key-prefix DB_
+securstack vault revoke --grant-id '<direct-grant-id>'
+unset SECURSTACK_VAULT_USER_TOKEN
+```
+
+Select the target explicitly with `--collection ID` or the variable above.
+Editing sends only the supplied name, description or path. Changing the path
+can change inherited access. Grant subjects are `user`, `role`, `api_key` and
+`approle`. Use identifiers, never credential values. Repeat `--permission`
+for read, write, delete or manage. Each grant replaces the permission set for
+the same subject and scope. Omit both `--key` and `--key-prefix` for a
+collection-wide grant. API key scopes and role restrictions still apply.
+`grants` lists direct and inherited grants. It does not calculate effective
+access from roles or credential policies. Manage shared path grants in the
+Web app under **Acessos**. The CLI only revokes direct grants.
 
 ## Finding triage
 

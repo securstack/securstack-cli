@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createCipheriv, createHash, createHmac, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, createPublicKey, randomUUID } from 'node:crypto';
+import { vault } from './vault.js';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -12,7 +13,7 @@ import { createGzip } from 'node:zlib';
 import { canonicalApiAttestationProofString, runtimeThreatTypes } from '@securstack/core/shielding-attestation';
 
 export const defaultApiUrl = 'https://api.securstack.io/api';
-export const cliVersion = '0.4.2';
+export const cliVersion = '0.5.0';
 const configDir = join(homedir(), '.securstack');
 const configPath = join(configDir, 'config.json');
 const defaultIgnoreDirs = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.turbo', '.cache', '.idea', '.vscode-test']);
@@ -76,6 +77,7 @@ export async function main(argv = process.argv.slice(2)) {
     await findings(args);
     return;
   }
+  if (command === 'vault') return vault(args, readConfig, cliVersion);
   if (command === 'shielding') {
     await shielding(args);
     return;
@@ -106,6 +108,7 @@ function printHelp() {
 Usage:
   securstack login --api-key <key> [--api-url <url>]
   securstack logout
+  securstack vault collections|create|edit|grants|grant|revoke|list|get|set|delete|history|restore|run (see securstack vault --help)
   securstack scan [--path <dir>] [--repository-key <key>] [--format json|sarif] [--output <file>] [--engine secrets --engine iac] [--locale en-US|pt-BR] [--upload-mode auto|json|package] [--no-wait]
   securstack findings list --scan-id <scan-id>
   securstack findings false-positive --id <finding-id> --reason <reason>
@@ -1309,8 +1312,7 @@ async function doctor() {
   }, null, 2));
 }
 
-function readConfig() {
-  const envApiKey = process.env.SECURSTACK_API_KEY;
+function readConfig(envApiKey = process.env.SECURSTACK_API_KEY) {
   const envApiUrl = process.env.SECURSTACK_API_URL;
   if (envApiKey || envApiUrl) {
     const stored = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {};
